@@ -1,0 +1,121 @@
+
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111827">
+<title>Pocket GBA — EmulatorJS</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--line:#34415d;--accent:#8fe0bd;--muted:#aab5ca}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% -20%,#263858,var(--bg) 55%);color:#eef3ff;font:15px system-ui,sans-serif;min-height:100vh}
+header,main,footer{max-width:1100px;margin:auto}
+header{padding:22px 18px 12px}
+h1{font-size:clamp(25px,5vw,38px);margin:0;letter-spacing:1px}
+header p{margin:6px 0;color:var(--muted);font-size:13px}
+main{padding:10px 18px 40px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 16px}
+button,.fileButton{background:#263650;color:#fff;border:1px solid #536785;border-radius:12px;padding:12px 15px;font-weight:700;font-size:14px;cursor:pointer}
+.ratioControl{display:flex;flex-direction:column;gap:5px;color:#cbd6e8;font-size:12px;font-weight:650}
+.ratioControl select{background:#202b40;color:#fff;border:1px solid #536785;border-radius:10px;padding:10px 12px;font:inherit;min-width:190px}
+.primary{background:#17654f;border-color:#45b68e}
+.secondary{background:#202b40}
+input[type=file]{display:none}
+#folderStatus{font-size:12px;color:var(--muted)}
+#status{font-size:12px;color:var(--accent);min-height:18px;margin:6px 0}
+.notice{background:#19243a;border:1px solid var(--line);border-radius:13px;padding:12px 14px;color:#cbd6e8;font-size:12px;line-height:1.5;margin:12px 0}
+#library{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:13px}
+.game{background:linear-gradient(160deg,#1c2941,#121a2b);border:1px solid #33425f;border-radius:14px;overflow:hidden;cursor:pointer;min-width:0}
+.game:active{transform:scale(.98)}
+.cover{height:150px;background:linear-gradient(145deg,#293f60,#101727);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.cover img{width:100%;height:100%;object-fit:cover}
+.fallback{font-size:42px;color:#8fe0bd;text-shadow:0 3px 14px #000}
+.gameInfo{padding:10px}
+.gameTitle{font-weight:750;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gameMeta{font-size:10px;color:var(--muted);margin-top:4px}
+#empty{border:1px dashed #53617a;border-radius:14px;padding:30px 18px;text-align:center;color:var(--muted);grid-column:1/-1}
+#playerWrap{display:none;margin-top:18px;background:#05070d;border:1px solid #42506b;border-radius:16px;overflow:hidden}
+.playerHead{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 12px;background:#141e31}
+#nowPlaying{font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#emulator{width:100%;min-height:300px;aspect-ratio:4/3;background:#000;position:relative}
+.playerFoot{padding:10px 12px;color:var(--muted);font-size:11px}
+.smallBtn{padding:8px 11px;font-size:12px}
+
+/* Modo de jogo */
+body.playing{overflow:hidden!important;background:#000!important}
+body.playing>header,body.playing>footer,
+body.playing>main>.toolbar,body.playing>main>#status,
+body.playing>main>.notice,body.playing>main>#library{display:none!important}
+body.playing>main{display:block!important;width:100%!important;max-width:none!important;height:100vh;height:100dvh;margin:0!important;padding:0!important}
+body.playing #playerWrap{display:block!important;position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100vh!important;height:100dvh!important;margin:0!important;border:0!important;border-radius:0!important;background:#000!important;overflow:hidden!important}
+body.playing .playerHead,body.playing .playerFoot{display:none!important}
+#resolutionTools{display:none}
+body.playing #resolutionTools{display:block!important;position:fixed!important;z-index:2147483646!important;top:max(8px,env(safe-area-inset-top))!important;left:50%!important;transform:translateX(-50%)!important;text-align:center!important;font:13px system-ui,sans-serif!important}
+#resolutionButton{background:#263650!important;color:#fff!important;border:1px solid #8296b8!important;border-radius:12px!important;padding:8px 13px!important;font-weight:700!important;box-shadow:0 2px 12px #0009!important}
+#resolutionPanel{margin-top:6px;padding:10px;background:#172238;border:1px solid #8296b8;border-radius:12px;box-shadow:0 4px 18px #000b;min-width:190px;text-align:left}
+#resolutionPanel[hidden]{display:none!important}
+#resolutionPanel label,#resolutionPanel small{display:block;color:#dce7f7;margin-bottom:6px}
+#resolutionPanel select{width:100%;padding:9px;border-radius:8px;background:#263650;color:white;border:1px solid #8296b8}
+#resolutionPanel small{font-size:10px;margin:7px 0 0;color:#b9c7dc}
+body.playing #emulator{display:block!important;position:absolute!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:0!important;aspect-ratio:auto!important;background:#000!important;overflow:hidden!important}
+body.playing #emulator #gameAspectStage{position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;overflow:hidden!important;background:#000!important;display:flex!important;align-items:center!important;justify-content:center!important}
+body.playing #emulator #gameAspectStage canvas{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;position:relative!important;left:auto!important;top:auto!important;transform:none!important}
+body.playing #emulator .ejs_virtualGamepad_parent{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;pointer-events:none!important}
+body.playing #emulator .ejs_virtualGamepad_left,body.playing #emulator .ejs_virtualGamepad_right,body.playing #emulator .ejs_virtualGamepad_bottom,body.playing #emulator .ejs_virtualGamepad_top{pointer-events:auto!important}
+body.playing #emulator .ejs_virtualGamepad_left{left:3%!important;right:auto!important;bottom:22%!important}
+body.playing #emulator .ejs_virtualGamepad_right{right:3%!important;left:auto!important;bottom:22%!important}
+body.playing #emulator .ejs_virtualGamepad_bottom{left:50%!important;right:auto!important;bottom:3%!important;transform:translateX(-50%)!important}
+body.playing #emulator .ejs_virtualGamepad_top{left:0!important;right:0!important;top:3%!important;bottom:auto!important}
+body.playing #emulator .ejs_virtualGamepad_open,body.playing #emulator .ejs_menu,body.playing #emulator .ejs_settings,body.playing #emulator .ejs_toolbar{display:none!important}
+@media (orientation:portrait){
+body.playing #emulator .ejs_virtualGamepad_left{left:1%!important;bottom:18%!important}
+body.playing #emulator .ejs_virtualGamepad_right{right:1%!important;bottom:18%!important}
+}
+</style>
+</head>
+<body>
+<header><h1>POCKET <span style="color:#8fe0bd">GBA</span></h1><p>Biblioteca Game Boy Advance com núcleo EmulatorJS.</p></header>
+<main>
+<div class="toolbar">
+<label class="fileButton primary" for="folderInput">＋ Adicionar pasta de jogos</label>
+<input id="folderInput" type="file" accept=".gba" multiple webkitdirectory directory>
+<label class="fileButton secondary" for="filesInput">Adicionar ficheiros .gba</label>
+<input id="filesInput" type="file" accept=".gba" multiple>
+<label class="ratioControl" for="aspectRatio">Rácio do ecrã
+<select id="aspectRatio" aria-label="Rácio do ecrã">
+<option value="3:2" selected>Original GBA (3:2)</option>
+<option value="4:3">4:3</option>
+<option value="16:9">16:9</option>
+<option value="1:1">1:1</option>
+<option value="stretch">Esticar para preencher</option>
+</select>
+</label>
+<span id="folderStatus">0 jogos na biblioteca</span>
+</div>
+<div id="status">Seleciona uma pasta com os teus ficheiros .gba.</div>
+<div class="notice"><b>Capas automáticas:</b> tenta procurar uma imagem pelo nome do jogo no catálogo público de thumbnails do Libretro. Se não encontrar, apresenta uma capa de substituição. A pesquisa depende da Internet e do nome exato do jogo.<br><b>Privacidade:</b> as ROMs são abertas localmente no navegador e não são enviadas por esta página.</div>
+<section id="library"><div id="empty">🎮<br><br>A biblioteca está vazia.<br>Adiciona uma pasta ou escolhe ficheiros .gba.</div></section>
+<section id="playerWrap">
+<div class="playerHead"><div id="nowPlaying">A jogar</div><button id="closeGame" class="smallBtn">Fechar jogo</button></div>
+<div id="resolutionTools">
+<button id="resolutionButton" type="button" aria-expanded="false">Resolução ⚙</button>
+<div id="resolutionPanel" hidden>
+<label for="outputResolution">Resolução de saída</label>
+<select id="outputResolution">
+<option value="1">1× · 240 × 160</option>
+<option value="2" selected>2× · 480 × 320</option>
+<option value="3">3× · 720 × 480</option>
+<option value="4">4× · 960 × 640</option>
+<option value="6">6× · 1440 × 960</option>
+</select>
+<small id="resolutionStatus">A escala será aplicada ao canvas do emulador.</small>
+</div>
+</div>
+<div id="emulator"></div>
+<div class="playerFoot">Controlos táteis do EmulatorJS. Recomenda-se utilizar o telemóvel na horizontal.</div>
+</section>
+</main>
+<footer>Este projeto não inclui jogos. Utiliza apenas ROMs que tenhas o direito de utilizar, como jogos homebrew ou cópias pessoais permitidas na tua região. O núcleo EmulatorJS é carregado da Internet.</footer>
+</body>
+</html>
